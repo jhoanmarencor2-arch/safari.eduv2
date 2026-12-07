@@ -1,0 +1,10 @@
+SAFARI.EDU - AVENTURA EN LA SELVA
+
+Proyecto Android original con las 6 pantallas XML rediseñadas y la pantalla de minijuegos decorada. Se conservaron los IDs y las rutas Kotlin.
+
+1. Abre la carpeta safariedu en Android Studio y espera Gradle Sync.
+2. Inicia el backend con npm start.
+3. Ejecuta adb reverse tcp:3000 tcp:3000 (en PowerShell con la ruta completa de adb.exe si hace falta).
+4. Ejecuta app en el emulador y prueba registro, juegos, actividades, progreso y perfil.
+
+Nota: no se ha verificado la compilación en el entorno Android Studio del usuario. Guarda una copia del proyecto original.
