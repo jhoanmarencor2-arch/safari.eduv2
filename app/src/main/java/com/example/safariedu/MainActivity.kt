@@ -5,9 +5,11 @@ import android.app.DatePickerDialog
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONObject
 import java.util.Calendar
@@ -17,7 +19,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Inicializar API para acceder al token JWT
+        // Inicializar API y acceso al token JWT
         Api.inicializar(applicationContext)
 
         setContentView(R.layout.activity_main)
@@ -34,7 +36,6 @@ class MainActivity : AppCompatActivity() {
         )
 
         if (usuarioGuardado > 0L) {
-
             Api.request("/usuarios/$usuarioGuardado") { respuesta, error ->
 
                 if (
@@ -82,7 +83,7 @@ class MainActivity : AppCompatActivity() {
                         .apply()
                 }
 
-                // Sin conexión: no borrar sesión local
+                // Sin conexión: conservar sesión local
             }
         }
 
@@ -103,7 +104,28 @@ class MainActivity : AppCompatActivity() {
             R.id.btnRegistrarse
         )
 
+        // NUEVO: botón para leer la política
+        val btnLeerPolitica = findViewById<Button>(
+            R.id.btnLeerPolitica
+        )
+
+        // NUEVO: casilla de aceptación
+        val cbAceptarPrivacidad = findViewById<CheckBox>(
+            R.id.cbAceptarPrivacidad
+        )
+
         var edadUsuario = 0
+        var fechaSeleccionada = false
+
+        // NUEVO: abrir pantalla de política de privacidad
+        btnLeerPolitica.setOnClickListener {
+            startActivity(
+                Intent(
+                    this,
+                    PoliticaPrivacidadActivity::class.java
+                )
+            )
+        }
 
         // Seleccionar fecha de nacimiento
         etFecha.setOnClickListener {
@@ -137,6 +159,8 @@ class MainActivity : AppCompatActivity() {
                         fechaMaxima
                     )
 
+                    fechaSeleccionada = true
+
                     tvEdad.text = "Edad: $edadUsuario años"
                 },
                 calendario.get(Calendar.YEAR),
@@ -150,7 +174,7 @@ class MainActivity : AppCompatActivity() {
             selectorFecha.show()
         }
 
-        // Ir a inicio de sesión
+        // Ir al inicio de sesión
         findViewById<Button>(
             R.id.btnIrLogin
         ).setOnClickListener {
@@ -173,12 +197,13 @@ class MainActivity : AppCompatActivity() {
                 R.id.etContrasena
             ).text.toString()
 
+            // Validar campos
             if (
                 nombre.isBlank() ||
                 !android.util.Patterns.EMAIL_ADDRESS
                     .matcher(correo).matches() ||
                 clave.length < 8 ||
-                etFecha.text.isBlank()
+                !fechaSeleccionada
             ) {
                 Toast.makeText(
                     this,
@@ -189,54 +214,130 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            btnRegistrarse.isEnabled = false
+            // NUEVO: exigir aceptación de la política
+            if (!cbAceptarPrivacidad.isChecked) {
+                Toast.makeText(
+                    this,
+                    "Debes leer y aceptar la política de privacidad",
+                    Toast.LENGTH_LONG
+                ).show()
 
-            val datos = JSONObject()
-                .put("nombre", nombre)
-                .put("correo", correo)
-                .put("password", clave)
-                .put("edad", edadUsuario)
+                return@setOnClickListener
+            }
 
-            Api.request(
-                "/usuarios",
-                "POST",
-                datos
-            ) { result, error ->
+            // Mostrar aviso antes de enviar el registro
+            mostrarAvisoPrivacidad {
 
-                btnRegistrarse.isEnabled = true
+                btnRegistrarse.isEnabled = false
 
-                if (result == null) {
+                val datos = JSONObject()
+                    .put("nombre", nombre)
+                    .put("correo", correo)
+                    .put("password", clave)
+                    .put("edad", edadUsuario)
 
-                    Toast.makeText(
-                        this,
-                        "No se pudo registrar: $error",
-                        Toast.LENGTH_LONG
-                    ).show()
+                Api.request(
+                    "/usuarios",
+                    "POST",
+                    datos
+                ) { result, error ->
 
-                } else {
+                    btnRegistrarse.isEnabled = true
 
-                    // El usuario debe iniciar sesión
-                    // para recibir su token JWT
-                    Toast.makeText(
-                        this,
-                        "Registro exitoso. Ahora inicia sesión.",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    if (result == null) {
 
-                    startActivity(
-                        Intent(
+                        Toast.makeText(
                             this,
-                            LoginActivity::class.java
-                        )
-                    )
+                            "No se pudo registrar: $error",
+                            Toast.LENGTH_LONG
+                        ).show()
 
-                    finish()
+                    } else {
+
+                        Toast.makeText(
+                            this,
+                            "Registro exitoso. Ahora inicia sesión.",
+                            Toast.LENGTH_LONG
+                        ).show()
+
+                        startActivity(
+                            Intent(
+                                this,
+                                LoginActivity::class.java
+                            )
+                        )
+
+                        finish()
+                    }
                 }
             }
         }
     }
 
-    // Calcular edad a partir de fecha de nacimiento
+    // Aviso de privacidad antes del registro
+    private fun mostrarAvisoPrivacidad(
+        alContinuar: () -> Unit
+    ) {
+        AlertDialog.Builder(this)
+            .setTitle("🔒 Aviso de privacidad - Safari.edu")
+            .setMessage(
+                """
+                Safari.edu es una aplicación educativa
+                dirigida a niños, adolescentes y adultos.
+
+                DATOS RECOPILADOS
+
+                Nombre, correo electrónico, edad
+                y contraseña.
+
+                FINALIDAD
+
+                Los datos se utilizan para crear la
+                cuenta, permitir el inicio de sesión
+                y guardar el progreso educativo,
+                los puntos y los logros.
+
+                PROTECCIÓN DE DATOS
+
+                Las contraseñas se almacenan mediante
+                hash. La información de la cuenta
+                y del progreso se almacena en una
+                base de datos conectada al servidor
+                de Safari.edu.
+
+                DERECHOS
+
+                Los titulares y sus representantes
+                legales pueden solicitar información,
+                actualización, corrección o eliminación
+                de datos conforme a la normativa aplicable.
+
+                MENORES DE EDAD
+
+                El tratamiento de datos de niños,
+                niñas y adolescentes requiere garantías
+                especiales y la autorización previa,
+                expresa e informada del representante
+                legal cuando corresponda.
+
+                IMPORTANTE
+
+                Esta aceptación no sustituye la
+                autorización parental verificable
+                requerida para cuentas infantiles.
+
+                Contacto:
+                privacidad.safariedu@gmail.com
+                """.trimIndent()
+            )
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Continuar") { _, _ ->
+                alContinuar()
+            }
+            .show()
+    }
+
+    // Calcular edad desde la fecha de nacimiento
     private fun calcularEdad(
         fechaNacimiento: Calendar,
         fechaActual: Calendar
@@ -249,11 +350,9 @@ class MainActivity : AppCompatActivity() {
         if (
             fechaActual.get(Calendar.MONTH) <
             fechaNacimiento.get(Calendar.MONTH) ||
-
             (
                     fechaActual.get(Calendar.MONTH) ==
                             fechaNacimiento.get(Calendar.MONTH) &&
-
                             fechaActual.get(Calendar.DAY_OF_MONTH) <
                             fechaNacimiento.get(Calendar.DAY_OF_MONTH)
                     )

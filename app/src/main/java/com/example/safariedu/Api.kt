@@ -12,7 +12,8 @@ import kotlin.concurrent.thread
 object Api {
 
     // Dirección del backend local
-    const val BASE = "http://127.0.0.1:3000"
+    const val BASE = "https://safariedu-backendv2.onrender.com"
+
 
     private var appContext: Context? = null
 
